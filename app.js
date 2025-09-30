@@ -3,8 +3,6 @@ const http = require('http');
 const socketIo = require('socket.io');
 const path = require('path');
 const GameSession = require('./classes/GameSession');
-
-// Load environment variables
 require('dotenv').config();
 
 const app = express();
@@ -13,10 +11,8 @@ const io = socketIo(server);
 
 const gameUrl = process.env.GAME_URL || `http://localhost:${PORT}`;
 
-// Serve static files
 app.use(express.static('.'));
 
-// Serve the main HTML file
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'index.html'));
 });
@@ -27,14 +23,11 @@ app.get('/api/game-url', (req, res) => {
     res.json({ url: gameUrl });
 });
 
-// Create game session
 const gameSession = new GameSession('default');
 
 // Socket.io connection handling
 io.on('connection', (socket) => {
-    console.log('User connected:', socket.id);
 
-    // Handle player join
     socket.on('join', (data) => {
         try {
             const { name } = data;
@@ -68,7 +61,6 @@ io.on('connection', (socket) => {
                 session: gameSession.getPublicData()
             });
 
-            console.log(`Player ${name} joined the game`);
 
         } catch (error) {
             socket.emit('error', { message: error.message });
@@ -95,7 +87,6 @@ io.on('connection', (socket) => {
                         question: gameSession.question.getPublicData(),
                         session: gameSession.getPublicData()
                     });
-                    console.log('Game started');
                 } else {
                     socket.emit('error', { 
                         message: 'Cannot start game. Need at least 3 players.' 
@@ -146,12 +137,10 @@ io.on('connection', (socket) => {
                         // Notify all players about new master
                         const newMaster = gameSession.getPlayers().find(p => p.isMaster);
                         if (newMaster) {
-                            // Notify new master
                             io.to(newMaster.socketId).emit('newMasterNotification', {
                                 message: 'You are now the game master! Create a question to start the next round.'
                             });
                             
-                            // Notify other players
                             gameSession.getPlayers().forEach(player => {
                                 if (player.socketId !== newMaster.socketId) {
                                     io.to(player.socketId).emit('newMasterNotification', {
@@ -162,9 +151,7 @@ io.on('connection', (socket) => {
                             
                             // Set timeout for new master to start game (60 seconds)
                             const masterTimeout = setTimeout(() => {
-                                // Check if game hasn't started yet
                                 if (gameSession.status === 'waiting') {
-                                    // Reassign master to another player
                                     gameSession.rotateMaster();
                                     const nextMaster = gameSession.getPlayers().find(p => p.isMaster);
                                     
@@ -253,7 +240,6 @@ setInterval(() => {
 // Handle timer timeout - improved synchronization
 setInterval(() => {
     if (gameSession.status === 'in-progress' && gameSession.timer.getTimeLeft() <= 0) {
-        console.log('Game timeout detected - ending game');
         
         // Prevent multiple timeout triggers
         if (gameSession.timeoutTriggered) {
@@ -266,7 +252,6 @@ setInterval(() => {
         
         // Get session data after ending the game
         const sessionData = gameSession.getPublicData();
-        console.log('Session data after timeout:', sessionData);
         
         // Immediately broadcast the game ended event
         io.to('game').emit('gameEnded', {

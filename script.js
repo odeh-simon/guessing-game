@@ -98,7 +98,6 @@ class GameClient {
         });
 
         this.socket.on('sessionUpdate', (data) => {
-            console.log('Session update received:', data);
             this.session = data;
             
             // Update player data from session to ensure we have the latest master status
@@ -106,7 +105,6 @@ class GameClient {
                 const updatedPlayer = this.session.players.find(p => p.id === this.player.id);
                 if (updatedPlayer) {
                     this.player = updatedPlayer;
-                    console.log('Player data updated - isMaster:', this.player.isMaster);
                 }
             }
             
@@ -171,18 +169,13 @@ class GameClient {
         });
 
         this.socket.on('timeoutModal', (data) => {
-            console.log('Timeout modal event received:', data);
             this.showTimeoutModal(data);
-            // Also add timeout message to chat
             this.addMessage('⏰ Game timeout! Nobody got the correct answer.', 'system');
             this.addMessage(`The answer was: ${data.answer}`, 'system');
             
-            // Force UI update after showing timeout modal
             this.updateUI();
             
-            // If this player is the master, ensure their controls are properly updated
             if (this.player && this.player.isMaster) {
-                console.log('Master UI should be updated after timeout');
                 this.forceRefreshUI();
             }
         });
@@ -196,25 +189,17 @@ class GameClient {
         });
 
         this.socket.on('gameEnded', (data) => {
-            console.log('Game ended event received:', data);
-            console.log('Session data received:', data.session);
-            console.log('Session status:', data.session.status);
             this.session = data.session;
             
-            // Force update the UI immediately
             this.updateUI();
             
             if (data.reason === 'correct') {
                 this.addMessage(`${data.winner.name} won the game!`, 'winner');
-                // Reset timer to zero when answer is provided
                 this.timer.textContent = '00:00';
             } else if (data.reason === 'timeout') {
                 this.addMessage('⏰ Game timed out! No winner this round.', 'system');
-                // Ensure timer shows 00:00 for timeout
                 this.timer.textContent = '00:00';
-                console.log('Game ended due to timeout - UI should be updated');
                 
-                // Force update all UI elements for timeout
                 this.forceRefreshUI();
             } else {
                 this.addMessage('Time\'s up! No winner this round.', 'system');
@@ -225,13 +210,9 @@ class GameClient {
         this.socket.on('timerUpdate', (data) => {
             this.timer.textContent = data.formatted;
             
-            // If timer reaches 00:00, ensure UI is updated
             if (data.formatted === '00:00' && this.session && this.session.status === 'in-progress') {
-                console.log('Timer reached zero - waiting for timeout event');
-                // Show immediate visual feedback
                 this.timer.style.color = '#ff4444';
                 this.timer.style.fontWeight = 'bold';
-                // The timeout will be handled by the gameEnded event
             }
         });
     }
@@ -280,30 +261,22 @@ class GameClient {
     updateUI() {
         if (!this.session) return;
 
-        // Update status
         this.statusText.textContent = this.getStatusText();
         
-        // Update player count
         this.playerCount.textContent = this.session.playerCount;
 
-        // Update players list
         this.updatePlayersList();
 
-        // Update master controls (force refresh)
         this.updateMasterControls();
 
-        // Update question area
         this.updateQuestionArea();
 
-        // Update chat input
         this.updateChatInput();
     }
 
     forceRefreshUI() {
-        // Force refresh all UI elements
         this.updateUI();
         
-        // Force update master controls specifically
         if (this.player && this.player.isMaster) {
             this.masterControls.classList.remove('hidden');
             this.questionInput.value = '';
@@ -313,7 +286,6 @@ class GameClient {
     }
 
     getStatusText() {
-        console.log('getStatusText - session status:', this.session.status, 'winner:', this.session.winner);
         
         switch (this.session.status) {
             case 'waiting':
@@ -321,7 +293,6 @@ class GameClient {
             case 'in-progress':
                 return 'Game in progress!';
             case 'ended':
-                // Check if it's a timeout (no winner) or correct answer
                 if (this.session.winner) {
                     return 'Game ended. Winner found!';
                 } else {
@@ -341,7 +312,6 @@ class GameClient {
             const nameSpan = document.createElement('span');
             nameSpan.className = 'player-name';
             
-            // Add "You" tag for current player
             let nameText = player.name;
             if (this.player && player.id === this.player.id) {
                 nameText += ' <span class="you-tag">(You)</span>';
@@ -363,26 +333,20 @@ class GameClient {
     }
 
     updateMasterControls() {
-        // Check if current player is master
         const isMaster = this.player && this.player.isMaster;
         
-        console.log('updateMasterControls - isMaster:', isMaster, 'player:', this.player);
         
         if (isMaster) {
             this.masterControls.classList.remove('hidden');
-            console.log('Master controls should be visible now');
             
-            // Enable/disable create question button based on player count
             this.createQuestionBtn.disabled = this.session.playerCount < 3;
             
-            // Clear previous question inputs when becoming master or when game is waiting
             if (this.session.status === 'waiting') {
                 this.questionInput.value = '';
                 this.answerInput.value = '';
             }
         } else {
             this.masterControls.classList.add('hidden');
-            console.log('Master controls hidden');
         }
     }
 
@@ -406,18 +370,15 @@ class GameClient {
                        !this.player.isMaster && 
                        this.player.attempts < this.player.maxAttempts;
         
-        // Disable input during timeout or when game is not in progress
         const isTimeout = this.session.status === 'ended' && !this.session.winner;
         const shouldDisable = isTimeout || this.session.status === 'ended' || !canGuess;
         
         this.guessInput.disabled = shouldDisable;
         this.sendGuessBtn.disabled = shouldDisable;
         
-        console.log('updateChatInput - status:', this.session.status, 'isTimeout:', isTimeout, 'shouldDisable:', shouldDisable, 'isMaster:', this.player ? this.player.isMaster : 'no player');
         
         if (isTimeout) {
             this.guessInput.placeholder = '⏰ Game timed out - waiting for next round...';
-            console.log('Input disabled due to timeout');
         } else if (this.session.status === 'ended') {
             this.guessInput.placeholder = 'Game ended - waiting for next round...';
         } else if (canGuess) {
@@ -457,10 +418,8 @@ class GameClient {
         winnerAnswer.textContent = data.answer;
         modal.classList.remove('hidden');
 
-        // Reset timer to zero when showing winner modal
         this.timer.textContent = '00:00';
 
-        // Start countdown
         let timeLeft = data.countdown;
         countdown.textContent = timeLeft;
 
@@ -476,11 +435,9 @@ class GameClient {
     }
 
     showTimeoutNotification(data) {
-        // Add timeout message to chat
         this.addMessage(data.message, 'system');
         this.addMessage(`The answer was: ${data.answer}`, 'system');
         
-        // Show visual timeout indicator
         const timeoutDiv = document.createElement('div');
         timeoutDiv.className = 'timeout-notification';
         timeoutDiv.textContent = '⏰ Time\'s up! Game ended without a winner.';
@@ -488,7 +445,6 @@ class GameClient {
         const mainArea = document.querySelector('.main-area');
         mainArea.insertBefore(timeoutDiv, mainArea.firstChild);
         
-        // Remove timeout indicator after 5 seconds
         setTimeout(() => {
             if (timeoutDiv.parentNode) {
                 timeoutDiv.parentNode.removeChild(timeoutDiv);
@@ -497,7 +453,6 @@ class GameClient {
     }
 
     showTimeoutModal(data) {
-        // Create timeout modal
         const modalOverlay = document.createElement('div');
         modalOverlay.className = 'modal-overlay';
         modalOverlay.id = 'timeoutModal';
@@ -515,7 +470,6 @@ class GameClient {
         modalOverlay.appendChild(modal);
         document.body.appendChild(modalOverlay);
         
-        // Start countdown
         let timeLeft = 5;
         const countdownElement = document.getElementById('timeoutCountdown');
         
@@ -532,13 +486,10 @@ class GameClient {
 
     async updateShareLink() {
         try {
-            // Try to get the game URL from the server first
             const response = await fetch('/api/game-url');
             const data = await response.json();
             this.shareLink.value = data.url;
         } catch (err) {
-            // Fallback to current URL if server request fails
-            console.log('Using fallback URL:', err);
             this.shareLink.value = window.location.href;
         }
     }
@@ -547,15 +498,12 @@ class GameClient {
         try {
             await navigator.clipboard.writeText(this.shareLink.value);
             
-            // Visual feedback
             const originalText = this.copyLinkBtn.innerHTML;
             this.copyLinkBtn.innerHTML = '<span class="copy-icon">✅</span>';
             this.copyLinkBtn.classList.add('copied');
             
-            // Show success message
             this.addMessage('🔗 Game link copied to clipboard!', 'system');
             
-            // Reset button after 2 seconds
             setTimeout(() => {
                 this.copyLinkBtn.innerHTML = originalText;
                 this.copyLinkBtn.classList.remove('copied');
@@ -564,17 +512,14 @@ class GameClient {
         } catch (err) {
             console.error('Failed to copy link:', err);
             
-            // Fallback: select the text
             this.shareLink.select();
             this.shareLink.setSelectionRange(0, 99999);
             
-            // Show fallback message
             this.addMessage('📋 Link selected - press Ctrl+C to copy', 'system');
         }
     }
 }
 
-// Initialize the game client when the page loads
 document.addEventListener('DOMContentLoaded', () => {
     new GameClient();
 });
